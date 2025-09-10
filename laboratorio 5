@@ -1,0 +1,120 @@
+//******************************************/
+// Universidad del Valle de Guatemala
+// BE3029 - Electronica Digital 2
+// Nicole Rodriguez
+// 12/08/2025
+// Laboratorio 5
+// MCU: ESP32 dev kit 1.0
+//******************************************/
+
+//******************************************/
+// Librerias
+//******************************************/
+//Se añaden librerías para el correcto funcionamiento del sistema
+#include <Arduino.h>
+#include <LiquidCrystal.h>
+
+//******************************************/
+// Definiciones
+//******************************************/
+//Definicion de botones
+#define butSumar 15
+#define butRestar 2
+//Defincion de potenciometros
+#define pot1 33
+#define pot2 32
+//Defincion de pines de pantalla LCD
+#define rs 18
+#define en 5
+#define d4 25
+#define d5 26 
+#define d6 27
+#define d7 14
+
+//******************************************/
+// Variables globales
+//******************************************/
+// Anti-rebote
+volatile uint32_t ultimaInterrupcionSumar = 0;
+volatile uint32_t ultimaInterrupcionRestar = 0;
+const uint16_t tiempoRebote = 200;
+
+// Guardar datos de los potenciometros
+int DatoPot1 = 0; 
+int Pot2Convertido = 0;
+float DatoPot2 = 0.0;
+
+//Contadores
+uint8_t contador = 0;
+
+//Instanciar objeto LCD
+LiquidCrystal lcd(rs, en, d4, d5, d6, d7);
+
+//******************************************/
+// ISRs Rutinas de Interrupcion
+//******************************************/
+//Rutina para recibir solo UNA lectura del boton
+// ISR botón sumar
+void IRAM_ATTR ISR_sumar() {
+  uint32_t tiempoActual = millis();
+  if (tiempoActual - ultimaInterrupcionSumar > tiempoRebote) {
+    contador++;
+    // Se realiza un contador ciclico
+    if (contador > 255) contador = 0;
+    ultimaInterrupcionSumar = tiempoActual;
+  }
+}
+
+// ISR botón restar
+void IRAM_ATTR ISR_restar() {
+  uint32_t tiempoActual = millis();
+  if (tiempoActual - ultimaInterrupcionRestar > tiempoRebote) {
+    contador--;
+    // Se realiza un contador ciclico
+    if (contador < 0) contador = 255;
+    ultimaInterrupcionRestar = tiempoActual;
+  }
+}
+//******************************************/
+// Otras funciones
+//******************************************/
+
+//******************************************/
+// Configuracion
+//******************************************/
+void setup() {
+//Inicializacion de pantalla LCD
+  lcd.begin(16, 2);
+  lcd.clear();
+  // Botones físicos
+  pinMode(butSumar, INPUT_PULLUP);
+  pinMode(butRestar, INPUT_PULLUP);
+
+  // Interrupciones botones físicos
+  attachInterrupt(digitalPinToInterrupt(butSumar), ISR_sumar, FALLING);
+  attachInterrupt(digitalPinToInterrupt(butRestar), ISR_restar, FALLING);
+}
+
+//******************************************/
+// Loop Principal
+//******************************************/
+void loop() {
+//Funcion para filtrar la senal recibida por el sensor de temperatura
+  Pot2Convertido = analogRead(pot1);
+  DatoPot2 = (DatoPot1 / 4095.0)* 3.3;
+// Lectura del potenciometro
+  DatoPot1 = analogRead(pot1);
+//Escritura en 0,0 (arriba)
+  lcd.setCursor(0,0);
+  lcd.print("Pot1: ");
+  lcd.print("Pot2: ");
+  lcd.print("Cont:");
+  //Para escribir en la parte de abajo
+  lcd.setCursor(0,1);
+  lcd.print(DatoPot1);
+  lcd.setCursor(6,1);
+  lcd.print(DatoPot2);
+  lcd.setCursor(12,1);
+  lcd.print(contador);
+  delay(250);
+  }
